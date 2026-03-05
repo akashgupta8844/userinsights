@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Portfolio Analytics — Zerodha</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0c0f1a;color:#e2e8f0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh}
+.hdr{background:linear-gradient(135deg,rgba(45,212,191,.08),rgba(129,140,248,.05));border-bottom:1px solid rgba(255,255,255,.06);padding:20px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.hdr h1{font-size:20px;font-weight:700;color:#2dd4bf}.hdr p{font-size:11px;color:rgba(255,255,255,.25);margin-top:3px}
+.mx{max-width:1100px;margin:0 auto;padding:16px 24px}
+.g{display:grid;gap:10px}.g4{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}.g2{grid-template-columns:1fr 1fr}
+.c{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:14px 16px}
+.c .l{font-size:10px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.c .v{font-size:20px;font-weight:700;font-family:'Courier New',monospace}.c .s{font-size:11px;color:rgba(255,255,255,.25);margin-top:3px}
+.cb{background:rgba(255,255,255,.02);border-radius:12px;border:1px solid rgba(255,255,255,.06);padding:14px;margin-bottom:16px}
+.tabs{display:flex;gap:2px;background:rgba(255,255,255,.04);border-radius:10px;padding:3px;margin-bottom:18px;flex-wrap:wrap}
+.tab{flex:1;min-width:80px;padding:8px 10px;border:none;border-radius:8px;font-size:12px;cursor:pointer;color:rgba(255,255,255,.4);background:transparent;font-weight:400;transition:all .2s;font-family:inherit}
+.tab.on{color:#0f172a;background:#2dd4bf;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{padding:7px 8px;text-align:right;color:rgba(255,255,255,.4);font-weight:500;font-size:9px;text-transform:uppercase;position:sticky;top:0;background:#0d1017}
+td{padding:7px 8px;text-align:right}th:first-child,td:first-child{text-align:left}
+tr{border-bottom:1px solid rgba(255,255,255,.04)}thead tr{border-bottom:1px solid rgba(255,255,255,.08)}
+.tw{background:rgba(255,255,255,.02);border-radius:12px;border:1px solid rgba(255,255,255,.06);overflow:auto;max-height:450px}
+h3.t{font-size:14px;font-weight:600;margin:22px 0 4px}p.ts{font-size:11px;color:rgba(255,255,255,.25);margin:0 0 10px}
+.uz{border:2px dashed rgba(255,255,255,.1);border-radius:12px;padding:24px;text-align:center;cursor:pointer;transition:all .2s;margin-bottom:10px}
+.uz:hover,.uz.dg{border-color:#2dd4bf;background:rgba(45,212,191,.04)}
+.us{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:16px;margin-bottom:10px}
+.tag{font-size:10px;padding:2px 8px;border-radius:20px;display:inline-block;margin:2px}
+.btn{border:none;border-radius:8px;padding:6px 14px;font-size:11px;cursor:pointer;font-family:inherit}
+.bg{background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.2);color:#2dd4bf}
+.br{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);color:#ef4444}
+.sel{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:7px 12px;color:#e2e8f0;font-size:13px;outline:none;font-family:inherit}
+.hide{display:none}
+.gn{color:#2dd4bf}.rd{color:#ef4444}.or{color:#f97316}.yl{color:#facc15}.bd{font-weight:700}
+.vlog{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:12px;margin-top:12px;font-size:11px;color:rgba(255,255,255,.35);max-height:250px;overflow:auto;font-family:'Courier New',monospace;line-height:1.6}
+@media(max-width:700px){.g2{grid-template-columns:1fr}.mx{padding:12px 14px}}
+</style>
+</head>
+<body>
+<div class="hdr"><div><h1>Portfolio Analytics Dashboard</h1><p>Zerodha · Multi-user · 100% Client-side · Zero data uploaded</p></div><div id="uSel" class="hide"><select class="sel" id="selU" onchange="switchUser()"></select></div></div>
+<div class="mx">
+<div id="upArea"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><span style="font-size:13px;font-weight:600;color:rgba(255,255,255,.5)">Upload Data</span><div style="display:flex;gap:6px"><button class="btn br hide" id="bRem" onclick="remUser()">− Remove</button><button class="btn bg" id="bAdd" onclick="addUser()">+ Add User</button></div></div><div id="uBox"></div></div>
+<div id="tBar" class="tabs hide"><button class="tab on" onclick="sTab('overview',this)">📊 Overview</button><button class="tab" onclick="sTab('yearly',this)">📅 Yearly</button><button class="tab" onclick="sTab('trades',this)">📈 Trades</button><button class="tab" onclick="sTab('flow',this)">💰 Cash Flow</button><button class="tab" onclick="sTab('charges',this)">🧾 Charges</button><button class="tab hide" id="tCmp" onclick="sTab('compare',this)">⚖️ Compare</button></div>
+<div id="ct"></div>
+<div id="emp" style="text-align:center;padding:50px 20px;color:rgba(255,255,255,.25)"><div style="font-size:44px;margin-bottom:14px">📊</div><div style="font-size:15px;font-weight:500;margin-bottom:8px;color:rgba(255,255,255,.4)">Upload your Zerodha files to get started</div><div style="font-size:12px;max-width:420px;margin:8px auto;line-height:1.8;text-align:left"><span style="color:#f472b6">① Tax P&L</span> — one .xlsx per financial year<br><span style="color:#818cf8">② P&L</span> — overall P&L report (.xlsx)<br><span style="color:#2dd4bf">③ Ledger</span> — cash ledger (.csv)</div><div style="font-size:11px;color:rgba(255,255,255,.15);margin-top:12px">Download from Zerodha Console → Reports</div></div>
+</div>
+<script>
+const UC=['#2dd4bf','#f472b6','#818cf8','#fb923c','#a3e635'];
+let users=[{id:0,name:'User 1',files:[],data:null}],auid=0,cTab='overview',CI={};
+
+function fm(n){if(n==null||isNaN(n))return'—';const a=Math.abs(n),s=n<0?'-':'';if(a>=1e7)return s+'₹'+(a/1e7).toFixed(2)+' Cr';if(a>=1e5)return s+'₹'+(a/1e5).toFixed(2)+' L';if(a>=1e3)return s+'₹'+(a/1e3).toFixed(1)+'K';return'₹'+n.toFixed(0)}
+function pc(n){return n==null||isNaN(n)?'—':(n>=0?'+':'')+n.toFixed(2)+'%'}
+function sf(v){try{const f=parseFloat(v);return isNaN(f)||!isFinite(f)?0:Math.round(f*100)/100}catch(e){return 0}}
+function toDate(v){if(!v)return null;if(v instanceof Date&&!isNaN(v))return v;if(typeof v==='number'){const d=new Date((v-25569)*864e5);return isNaN(d)?null:d}if(typeof v==='string'){const d=new Date(v);return isNaN(d)?null:d}return null}
+function dateKey(d){if(!d)return null;const y=d.getFullYear();if(y<2000||y>2030)return null;return y+'-'+String(d.getMonth()+1).padStart(2,'0')}
+function getFY(d){return d.getMonth()>=3?'FY'+String(d.getFullYear()).slice(2)+'-'+String(d.getFullYear()+1).slice(2):'FY'+String(d.getFullYear()-1).slice(2)+'-'+String(d.getFullYear()).slice(2)}
+
+// ── Find column index by header name (case-insensitive partial match) ──
+function findCol(headerRow, name){
+  if(!headerRow)return -1;
+  const lname=name.toLowerCase();
+  for(let i=0;i<headerRow.length;i++){
+    const v=String(headerRow[i]||'').toLowerCase().trim();
+    if(v===lname||v.includes(lname))return i;
+  }
+  return -1;
+}
+// Exact match version
+function findColExact(headerRow, name){
+  if(!headerRow)return -1;
+  for(let i=0;i<headerRow.length;i++){
+    if(String(headerRow[i]||'').trim()===name)return i;
+  }
+  return -1;
+}
+
+function xirr(cfs){if(!cfs||cfs.length<2)return null;cfs.sort((a,b)=>a.date-b.date);const d0=cfs[0].date;const npv=r=>cfs.reduce((t,c)=>{const y=(c.date-d0)/(365.25*864e5);return t+c.amount/Math.pow(1+r,y)},0);let lo=-.99,hi=10;for(let i=0;i<300;i++){const m=(lo+hi)/2;npv(m)>0?lo=m:hi=m;if(Math.abs(hi-lo)<1e-9)break}const r=(lo+hi)/2;return Math.abs(r)<50?Math.round(r*10000)/100:null}
+
+// ═══════════════════════════════════════════
+// PARSERS — using dynamic column detection
+// ═══════════════════════════════════════════
+
+function parseLedger(csv){
+  const p=Papa.parse(csv,{header:true,skipEmptyLines:true});
+  const rows=p.data.filter(r=>r.posting_date).map(r=>({date:new Date(r.posting_date),type:r.voucher_type,debit:sf(r.debit),credit:sf(r.credit),balance:sf(r.net_balance)}));
+  return{rows,deposits:rows.filter(r=>r.type==='Bank Receipts'),withdrawals:rows.filter(r=>r.type==='Bank Payments')};
+}
+
+function parsePnl(wb,log){
+  const sh=wb.Sheets['Equity'];
+  if(!sh){log.push('⚠️ P&L: No "Equity" sheet found');return{trades:[],summary:{}}}
+  const raw=XLSX.utils.sheet_to_json(sh,{header:1,defval:null});
+  const summary={};const trades=[];
+
+  // Extract summary values (these are in rows 14-17 area, col labels + values)
+  for(let i=0;i<25;i++){
+    const r=raw[i];if(!r)continue;
+    // Find the label - could be at any index, look for it
+    for(let j=0;j<r.length;j++){
+      const v=String(r[j]||'').trim();
+      if(v==='Charges'&&i<20){summary.charges=sf(r[j+1]);break}
+      if(v==='Realized P&L'){summary.realizedPnl=sf(r[j+1]);break}
+      if(v==='Unrealized P&L'){summary.unrealizedPnl=sf(r[j+1]);break}
+    }
+  }
+
+  // Find the header row for trade data (contains "Symbol", "ISIN", etc.)
+  let headerIdx=-1;
+  let colMap={};
+  for(let i=30;i<raw.length;i++){
+    const r=raw[i];if(!r)continue;
+    const symIdx=findColExact(r,'Symbol');
+    const isinIdx=findCol(r,'isin');
+    if(symIdx>=0&&isinIdx>=0){
+      headerIdx=i;
+      colMap={
+        symbol:symIdx,
+        isin:isinIdx,
+        quantity:findCol(r,'quantity'),
+        buyValue:findCol(r,'buy value'),
+        sellValue:findCol(r,'sell value'),
+        realizedPnl:findColExact(r,'Realized P&L'),
+        realizedPnlPct:findCol(r,'realized p&l pct'),
+        prevClose:findCol(r,'previous closing'),
+        openQty:findCol(r,'open quantity'),
+        openValue:findCol(r,'open value'),
+        unrealizedPnl:findColExact(r,'Unrealized P&L'),
+        unrealizedPnlPct:findCol(r,'unrealized p&l pct'),
+      };
+      log.push('P&L header at row '+i+': Symbol@'+symIdx+' OpenQty@'+colMap.openQty+' OpenVal@'+colMap.openValue+' UnrealPnL@'+colMap.unrealizedPnl);
+      break;
+    }
+  }
+
+  if(headerIdx<0){log.push('⚠️ P&L: Could not find header row');return{trades,summary}}
+
+  // Parse trade rows after header
+  for(let i=headerIdx+1;i<raw.length;i++){
+    const r=raw[i];if(!r)continue;
+    const sym=String(r[colMap.symbol]||'').trim();
+    if(!sym||sym==='Symbol'||sym.startsWith('VS'))continue;
+
+    const oq=sf(r[colMap.openQty]);
+    const ov=sf(r[colMap.openValue]);
+    const up=sf(r[colMap.unrealizedPnl]);
+    const upp=sf(r[colMap.unrealizedPnlPct]);
+    const pc2=sf(r[colMap.prevClose]);
+
+    trades.push({symbol:sym,openQty:oq,openValue:ov,unrealizedPnl:up,unrealizedPnlPct:upp,prevClose:pc2});
+  }
+
+  const openOnes=trades.filter(t=>t.openQty>0);
+  log.push('P&L: '+trades.length+' stocks, '+openOnes.length+' open positions');
+  openOnes.forEach(t=>log.push('  Open: '+t.symbol+' qty='+t.openQty+' val='+fm(t.openValue)+' pnl='+fm(t.unrealizedPnl)));
+  log.push('P&L summary: Realized='+fm(summary.realizedPnl)+' Unrealized='+fm(summary.unrealizedPnl));
+
+  return{trades,summary};
+}
+
+function parseTaxPnl(wb,log){
+  const res={year:'',intradayProfit:0,shortTermProfit:0,longTermProfit:0,charges:{},dividends:0,tradewiseExits:[],capitalGains:{}};
+
+  // Equity and Non Equity sheet — scan for labeled values
+  const eq=wb.Sheets['Equity and Non Equity'];
+  if(eq){
+    const raw=XLSX.utils.sheet_to_json(eq,{header:1,defval:null});
+    for(const r of raw){
+      if(!r)continue;
+      // Find label and value in any adjacent columns
+      for(let j=0;j<r.length-1;j++){
+        const lbl=String(r[j]||'').trim();
+        const val=sf(r[j+1]);
+        if(lbl.includes('Taxpnl Statement')){const m=lbl.match(/(\d{4})-\d{2}-\d{2}\s+to\s+(\d{4})/);if(m)res.year=m[1]+'-'+m[2]}
+        if(lbl==='Intraday/Speculative profit')res.intradayProfit=val;
+        if(lbl==='Short Term profit')res.shortTermProfit=val;
+        if(lbl==='Long Term profit')res.longTermProfit=val;
+        if(lbl.includes('Brokerage')&&!lbl.includes('Account'))res.charges.brokerage=val;
+        if(lbl.includes('Exchange Transaction'))res.charges.exchangeTxn=val;
+        if(lbl.includes('Securities Transaction Tax'))res.charges.stt=val;
+        if(lbl.includes('Integrated GST'))res.charges.igst=val;
+        if(lbl.includes('Stamp Duty'))res.charges.stampDuty=val;
+        if(lbl.includes('SEBI'))res.charges.sebi=val;
+        if(lbl==='IPFT')res.charges.ipft=val;
+      }
+    }
+  }
+
+  // Tradewise exits — dynamic column detection
+  for(const sn of Object.keys(wb.Sheets)){
+    if(!sn.includes('Tradewise'))continue;
+    const raw=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null});
+
+    // Scan for capital gains breakup
+    for(const r of raw){
+      if(!r)continue;
+      for(let j=0;j<r.length-1;j++){
+        const lbl=String(r[j]||'').trim();
+        if(lbl.includes('STCG before'))res.capitalGains.stcgBefore=sf(r[j+1]);
+        if(lbl.includes('STCG after'))res.capitalGains.stcgAfter=sf(r[j+1]);
+        if(lbl.includes('LTCG before'))res.capitalGains.ltcgBefore=sf(r[j+1]);
+        if(lbl.includes('LTCG after'))res.capitalGains.ltcgAfter=sf(r[j+1]);
+      }
+    }
+
+    // Find ALL "Symbol" header rows and parse trade blocks after each
+    for(let i=0;i<raw.length;i++){
+      const r=raw[i];if(!r)continue;
+      const symIdx=findColExact(r,'Symbol');
+      if(symIdx<0)continue;
+
+      // This is a header row — find columns
+      const cBuy=findCol(r,'buy value');
+      const cSell=findCol(r,'sell value');
+      const cProfit=findColExact(r,'Profit');
+      const cHold=findCol(r,'period of holding');
+      const cEntry=findCol(r,'entry date');
+      const cExit=findCol(r,'exit date');
+      const cQty=findColExact(r,'Quantity');
+
+      if(cEntry<0||cExit<0)continue; // Not a trade header
+
+      // Parse rows until we hit an empty row or another section header
+      for(let j=i+1;j<raw.length;j++){
+        const tr=raw[j];if(!tr)continue;
+        const sym=String(tr[symIdx]||'').trim();
+
+        // Stop conditions
+        if(sym===''||sym==='Symbol')continue;
+        if(sym.includes('Equity -')||sym.includes('Total')||sym.includes('Intraday')||sym.includes('Short Term')||sym.includes('Long Term'))break;
+
+        const entryRaw=tr[cEntry];
+        const exitRaw=tr[cExit];
+        if(entryRaw==null||exitRaw==null)continue;
+
+        const exitDate=toDate(exitRaw);
+        if(!exitDate)continue;
+
+        res.tradewiseExits.push({
+          symbol:sym,
+          exitDate:exitDate,
+          profit:sf(tr[cProfit>=0?cProfit:cSell]),
+          holdDays:sf(tr[cHold>=0?cHold:0]),
+          buyValue:sf(tr[cBuy>=0?cBuy:0]),
+          sellValue:sf(tr[cSell>=0?cSell:0]),
+        });
+      }
+    }
+  }
+
+  log.push(res.year+': '+res.tradewiseExits.length+' trades | ST='+fm(res.shortTermProfit)+' Intra='+fm(res.intradayProfit)+' LT='+fm(res.longTermProfit)+' Div='+fm(res.dividends));
+
+  // Dividends
+  const dv=wb.Sheets['Equity Dividends'];
+  if(dv){
+    const raw=XLSX.utils.sheet_to_json(dv,{header:1,defval:null});
+    for(const r of raw){
+      if(!r)continue;
+      for(let j=0;j<r.length;j++){
+        if(String(r[j]||'').trim()==='Total Dividend Amount'){
+          // Find the numeric value in this row
+          for(let k=j+1;k<r.length;k++){const v=sf(r[k]);if(v>0){res.dividends=v;break}}
+          // Also check standard position
+          if(res.dividends===0){for(let k=0;k<r.length;k++){const v=sf(r[k]);if(v>0){res.dividends=v;break}}}
+        }
+      }
+    }
+    if(res.dividends>0)log[log.length-1]+=(' Div='+fm(res.dividends));
+  }
+
+  return res;
+}
+
+// ═══════════════════════════════
+// PROCESS USER DATA
+// ═══════════════════════════════
+function processUser(files,log){
+  let ledger=null,pnl=null;const tps=[];
+  for(const f of files){if(f.type==='ledger')ledger=f.parsed;if(f.type==='pnl')pnl=f.parsed;if(f.type==='taxpnl')tps.push(f.parsed)}
+  tps.sort((a,b)=>a.year.localeCompare(b.year));
+
+  const fys=['FY19','FY20','FY21','FY22','FY23','FY24','FY25','FY26','FY27','FY28'];
+  const yd=tps.map((tp,i)=>{
+    const tot=tp.intradayProfit+tp.shortTermProfit+tp.longTermProfit;
+    const ch=Object.values(tp.charges).reduce((s,v)=>s+(v||0),0);
+    const tc=tp.tradewiseExits.length,w=tp.tradewiseExits.filter(t=>t.profit>0).length;
+    const ah=tc>0?tp.tradewiseExits.reduce((s,t)=>s+t.holdDays,0)/tc:0;
+    return{fy:fys[i]||tp.year,totalProfit:sf(tot),intradayProfit:tp.intradayProfit,shortTermProfit:tp.shortTermProfit,longTermProfit:tp.longTermProfit,charges:sf(ch),stt:tp.charges.stt||0,dividends:tp.dividends,tradeCount:tc,wins:w,winRate:tc>0?sf(w/tc*100):0,avgHold:sf(ah),chargesDetail:tp.charges,capitalGains:tp.capitalGains};
+  });
+
+  const allT=tps.flatMap(tp=>tp.tradewiseExits);
+  const sm={};allT.forEach(t=>{if(!sm[t.symbol])sm[t.symbol]={p:0,b:0,c:0,h:0};sm[t.symbol].p+=t.profit;sm[t.symbol].b+=t.buyValue;sm[t.symbol].c++;sm[t.symbol].h+=t.holdDays});
+  const ss=Object.entries(sm).map(([sym,d])=>({symbol:sym,totalProfit:sf(d.p),totalBuy:sf(d.b),tradeCount:d.c,avgHold:sf(d.h/Math.max(1,d.c)),returnPct:d.b>0?sf(d.p/d.b*100):0})).sort((a,b)=>b.totalProfit-a.totalProfit);
+
+  const mm={};allT.forEach(t=>{const k=dateKey(t.exitDate);if(!k)return;if(!mm[k])mm[k]={month:k,profit:0};mm[k].profit+=t.profit});
+  const mp=Object.values(mm).sort((a,b)=>a.month.localeCompare(b.month));mp.forEach(m=>m.profit=sf(m.profit));
+  let cum=0;const cp=mp.map(m=>{cum+=m.profit;return{month:m.month,cum:sf(cum)}});
+
+  const bk=[[0,7,'0-7d'],[7,30,'7-30d'],[30,90,'30-90d'],[90,180,'90-180d'],[180,365,'180d-1yr'],[365,730,'1-2yr'],[730,1e6,'2yr+']];
+  const hd=bk.map(([a,b,l])=>{const ts=allT.filter(t=>t.holdDays>=a&&t.holdDays<b);return{range:l,count:ts.length,profit:sf(ts.reduce((s,t)=>s+t.profit,0))}});
+
+  let tDep=0,tWit=0,cVal=0,xi=null,cagr=null,yrs=0,ff=[];
+  if(ledger){
+    tDep=ledger.deposits.reduce((s,d)=>s+d.credit,0);
+    tWit=ledger.withdrawals.reduce((s,w)=>s+w.debit,0);
+    const lastBal=ledger.rows.length>0?ledger.rows[ledger.rows.length-1].balance:0;
+    if(pnl){
+      const openVal=pnl.trades.filter(t=>t.openQty>0).reduce((s,t)=>s+t.openValue+t.unrealizedPnl,0);
+      cVal=openVal+Math.max(0,lastBal);
+      log.push('Current value: openPositions='+fm(openVal)+' + ledgerBal='+fm(Math.max(0,lastBal))+' = '+fm(cVal));
+    }
+    const cfs=[];
+    ledger.deposits.forEach(d=>cfs.push({date:d.date,amount:-d.credit}));
+    ledger.withdrawals.forEach(w=>cfs.push({date:w.date,amount:w.debit}));
+    if(cVal>0)cfs.push({date:new Date(),amount:cVal});
+    xi=xirr(cfs);
+    if(ledger.deposits.length>0){yrs=(new Date()-ledger.deposits[0].date)/(365.25*864e5);if(tDep>0&&yrs>.5)cagr=sf((Math.pow((cVal+tWit)/tDep,1/yrs)-1)*100)}
+    const dg={},wg={};
+    ledger.deposits.forEach(d=>{const f=getFY(d.date);(dg[f]=dg[f]||[]).push(d)});
+    ledger.withdrawals.forEach(w=>{const f=getFY(w.date);(wg[f]=wg[f]||[]).push(w)});
+    ff=[...new Set([...Object.keys(dg),...Object.keys(wg)])].sort().map(fy=>({fy,deposits:sf((dg[fy]||[]).reduce((s,d)=>s+d.credit,0)),withdrawals:sf((wg[fy]||[]).reduce((s,w)=>s+w.debit,0)),net:sf((dg[fy]||[]).reduce((s,d)=>s+d.credit,0)-(wg[fy]||[]).reduce((s,w)=>s+w.debit,0))}));
+    log.push('Ledger: '+ledger.deposits.length+' deposits='+fm(tDep)+', '+ledger.withdrawals.length+' withdrawals='+fm(tWit));
+  }else{log.push('⚠️ No ledger file found — XIRR/CAGR/fund flow unavailable')}
+
+  log.push('──────────────────────');
+  log.push('XIRR='+pc(xi)+' | CAGR='+pc(cagr)+' | Wealth='+fm(sf(tWit+cVal-tDep)));
+  log.push('Yr trades: '+yd.map(y=>y.fy+'='+y.tradeCount).join(', '));
+  log.push('Total: '+allT.length+' trades, '+ss.length+' stocks');
+
+  return{pnl,yearlyData:yd,symbolSummary:ss,monthlyPnl:mp,cumPnl:cp,holdData:hd,fundFlows:ff,totalDep:sf(tDep),totalWit:sf(tWit),currentVal:sf(cVal),xirrVal:xi,cagr,yearsActive:sf(yrs),wealth:sf(tWit+cVal-tDep),summary:pnl?pnl.summary:{},openPositions:pnl?pnl.trades.filter(t=>t.openQty>0):[],totalStocks:ss.length,totalTrades:allT.length,log};
+}
+
+// ═══════════════════════════════
+// UI
+// ═══════════════════════════════
+function rUp(){
+  const c=document.getElementById('uBox');c.innerHTML='';
+  users.forEach(u=>{const col=UC[u.id%5];const d=document.createElement('div');d.className='us';
+    d.innerHTML='<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><div style="width:28px;height:28px;border-radius:50%;background:'+col+'22;color:'+col+';display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700">'+(u.id+1)+'</div><input style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:7px;padding:5px 10px;color:#e2e8f0;font-size:13px;outline:none;width:150px;font-family:inherit" value="'+u.name+'" onchange="users['+u.id+'].name=this.value;uSel()"><span style="font-size:11px;color:rgba(255,255,255,.25)">'+u.files.length+' files</span></div><div class="uz" onclick="document.getElementById(\'fi'+u.id+'\').click()" ondragover="event.preventDefault();this.classList.add(\'dg\')" ondragleave="this.classList.remove(\'dg\')" ondrop="event.preventDefault();this.classList.remove(\'dg\');hF('+u.id+',event.dataTransfer.files)"><div style="font-size:13px;color:rgba(255,255,255,.4)">Drop Zerodha files or <span style="color:#2dd4bf;text-decoration:underline">browse</span></div><div style="font-size:11px;color:rgba(255,255,255,.2);margin-top:4px">Tax P&L (.xlsx) · P&L (.xlsx) · Ledger (.csv)</div><input type="file" id="fi'+u.id+'" multiple accept=".csv,.xlsx" style="display:none" onchange="hF('+u.id+',this.files)"></div><div id="tg'+u.id+'" style="display:flex;flex-wrap:wrap;gap:4px"></div>';
+    c.appendChild(d);rTags(u.id)});
+  document.getElementById('bRem').classList.toggle('hide',users.length<=1);
+  document.getElementById('bAdd').classList.toggle('hide',users.length>=5);
+}
+function rTags(id){const el=document.getElementById('tg'+id);if(!el)return;el.innerHTML='';users[id].files.forEach(f=>{const t=document.createElement('span');t.className='tag';if(f.type==='ledger'){t.style.cssText='background:rgba(45,212,191,.12);color:#2dd4bf';t.textContent='ledger'}else if(f.type==='pnl'){t.style.cssText='background:rgba(129,140,248,.12);color:#818cf8';t.textContent='pnl'}else{t.style.cssText='background:rgba(244,114,182,.12);color:#f472b6';t.textContent='Tax '+(f.parsed?.year||'')}el.appendChild(t)})}
+
+async function hF(uid,fl){
+  const log=[];
+  for(const file of fl){const n=file.name.toLowerCase();let type='unknown',parsed=null;
+    try{if(n.endsWith('.csv')&&n.includes('ledger')){type='ledger';parsed=parseLedger(await file.text());log.push('✓ Ledger: '+parsed.rows.length+' rows')}
+    else if(n.endsWith('.xlsx')){const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+      if(n.includes('taxpnl')){type='taxpnl';parsed=parseTaxPnl(wb,log)}
+      else if(n.includes('pnl')){type='pnl';parsed=parsePnl(wb,log)}
+    }}catch(e){log.push('❌ ERROR parsing '+file.name+': '+e.message);console.error(e)}
+    if(parsed)users[uid].files.push({name:file.name,type,parsed})}
+  rTags(uid);
+  const plog=[];users[uid].data=users[uid].files.length>0?processUser(users[uid].files,plog):null;
+  if(users[uid].data)users[uid].data.log=[...log,...plog];
+  refresh();
+}
+
+function addUser(){if(users.length<5){users.push({id:users.length,name:'User '+(users.length+1),files:[],data:null});rUp();uSel()}}
+function remUser(){if(users.length>1){users.pop();rUp();if(auid>=users.length)auid=0;uSel();refresh()}}
+function uSel(){const act=users.filter(u=>u.data),sel=document.getElementById('selU');sel.innerHTML='';act.forEach(u=>{const o=document.createElement('option');o.value=u.id;o.textContent=u.name;sel.appendChild(o)});sel.value=auid;document.getElementById('uSel').classList.toggle('hide',act.length<=1);document.getElementById('tCmp').classList.toggle('hide',act.length<=1)}
+function switchUser(){auid=parseInt(document.getElementById('selU').value);rCt()}
+function sTab(id,el){cTab=id;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));if(el)el.classList.add('on');rCt()}
+function refresh(){const act=users.filter(u=>u.data),has=act.length>0;document.getElementById('tBar').classList.toggle('hide',!has);document.getElementById('emp').classList.toggle('hide',has);uSel();if(has){if(!act.find(u=>u.id===auid))auid=act[0].id;rCt()}else document.getElementById('ct').innerHTML=''}
+
+function dC(){Object.values(CI).forEach(c=>{try{c.destroy()}catch(e){}});CI={}}
+function cC(data){return data.map(v=>v>=0?'rgba(45,212,191,.7)':'rgba(239,68,68,.7)')}
+function cv(id,h=260){return'<canvas id="'+id+'" height="'+h+'"></canvas>'}
+function mkC(id,type,labels,ds,opts={}){const ctx=document.getElementById(id);if(!ctx)return;const def={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:ds.length>1,labels:{color:'rgba(255,255,255,.5)',font:{size:10}}},tooltip:{backgroundColor:'#1a1f2e',borderColor:'rgba(255,255,255,.12)',borderWidth:1,titleColor:'rgba(255,255,255,.6)',bodyColor:'#e2e8f0',callbacks:{label:c=>c.dataset.label+': '+fm(c.raw)}}},scales:{x:{ticks:{color:'rgba(255,255,255,.35)',font:{size:9},maxRotation:45},grid:{color:'rgba(255,255,255,.04)'}},y:{ticks:{color:'rgba(255,255,255,.35)',font:{size:9},callback:v=>fm(v)},grid:{color:'rgba(255,255,255,.04)'}}}};if(opts.noS)delete def.scales;if(opts.y2)def.scales.y1={position:'right',ticks:{color:'rgba(255,255,255,.35)',font:{size:9}},grid:{display:false}};CI[id]=new Chart(ctx,{type,data:{labels,datasets:ds},options:{...def,...opts}})}
+function cd(icon,l,v,col,s){return'<div class="c"><div class="l">'+icon+' '+l+'</div><div class="v" style="color:'+(col||'#e2e8f0')+'">'+v+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>'}
+
+// ═══════════════════════════════
+// RENDER
+// ═══════════════════════════════
+function rCt(){
+  dC();const D=users.find(u=>u.id===auid)?.data;if(!D){document.getElementById('ct').innerHTML='';return}
+  const el=document.getElementById('ct'),yd=D.yearlyData;
+  const tP=yd.reduce((s,y)=>s+y.totalProfit,0),tC=yd.reduce((s,y)=>s+y.charges,0),tD=yd.reduce((s,y)=>s+y.dividends,0),tT=yd.reduce((s,y)=>s+y.tradeCount,0),tW=yd.reduce((s,y)=>s+y.wins,0);
+
+  if(cTab==='overview'){
+    el.innerHTML='<div class="g g4">'+cd('💰','Invested',fm(D.totalDep),'',D.yearsActive.toFixed(1)+' yrs')+cd('🏦','Withdrawn',fm(D.totalWit))+cd('📊','Portfolio',fm(D.currentVal),'#2dd4bf',D.openPositions.length+' positions')+cd('✅','Realized P&L',fm(D.summary.realizedPnl),D.summary.realizedPnl>=0?'#2dd4bf':'#ef4444')+cd('⏳','Unrealized',fm(D.summary.unrealizedPnl),D.summary.unrealizedPnl>=0?'#2dd4bf':'#ef4444')+cd('📈','XIRR',pc(D.xirrVal),D.xirrVal>=0?'#2dd4bf':'#ef4444','Money-weighted')+cd('🚀','CAGR',pc(D.cagr),D.cagr>=0?'#2dd4bf':'#ef4444','Annual growth')+cd('✨','Wealth Created',fm(D.wealth),'#818cf8','Total value')+'</div><h3 class="t">Cumulative P&L</h3><div class="cb" style="height:280px">'+cv('c1',280)+'</div>'+(D.openPositions.length?'<h3 class="t">Open Positions</h3><div class="tw"><table><thead><tr><th>Symbol</th><th>Qty</th><th>Avg Cost</th><th>Invested</th><th>Curr Value</th><th>P&L</th><th>P&L %</th></tr></thead><tbody>'+D.openPositions.sort((a,b)=>b.unrealizedPnl-a.unrealizedPnl).map(t=>'<tr><td class="bd">'+t.symbol+'</td><td>'+t.openQty.toLocaleString()+'</td><td>'+fm(t.openValue/t.openQty)+'</td><td>'+fm(t.openValue)+'</td><td>'+fm(t.openValue+t.unrealizedPnl)+'</td><td class="'+(t.unrealizedPnl>=0?'gn':'rd')+' bd">'+fm(t.unrealizedPnl)+'</td><td class="'+(t.unrealizedPnlPct>=0?'gn':'rd')+'">'+pc(t.unrealizedPnlPct)+'</td></tr>').join('')+'</tbody></table></div>':'')+'<h3 class="t">Parsing Log</h3><p class="ts">Verify numbers match your Zerodha Console reports</p><div class="vlog">'+(D.log||[]).join('<br>')+'</div>';
+    mkC('c1','line',D.cumPnl.map(c=>c.month),[{label:'Cumulative P&L',data:D.cumPnl.map(c=>c.cum),borderColor:'#2dd4bf',backgroundColor:'rgba(45,212,191,.1)',fill:true,tension:.3,pointRadius:1}]);
+  }
+  else if(cTab==='yearly'){
+    el.innerHTML='<div class="cb" style="height:290px">'+cv('c2',290)+'</div><h3 class="t">Annual Summary</h3><div class="tw"><table><thead><tr><th>FY</th><th>ST Profit</th><th>Total P&L</th><th>Dividends</th><th>Charges</th><th>Trades</th><th>Win%</th><th>Avg Hold</th></tr></thead><tbody>'+yd.map(y=>'<tr><td class="bd">'+y.fy+'</td><td class="'+(y.shortTermProfit>=0?'gn':'rd')+'">'+fm(y.shortTermProfit)+'</td><td class="'+(y.totalProfit>=0?'gn':'rd')+' bd">'+fm(y.totalProfit)+'</td><td class="yl">'+fm(y.dividends)+'</td><td class="or">'+fm(y.charges)+'</td><td>'+y.tradeCount+'</td><td>'+y.winRate.toFixed(1)+'%</td><td>'+y.avgHold.toFixed(0)+'d</td></tr>').join('')+'<tr style="border-top:2px solid rgba(255,255,255,.1)"><td class="bd">Total</td><td class="gn bd">'+fm(yd.reduce((s,y)=>s+y.shortTermProfit,0))+'</td><td class="gn bd">'+fm(tP)+'</td><td class="yl">'+fm(tD)+'</td><td class="or">'+fm(tC)+'</td><td>'+tT.toLocaleString()+'</td><td>'+(tW/Math.max(1,tT)*100).toFixed(1)+'%</td><td>—</td></tr></tbody></table></div><h3 class="t">Activity</h3><div class="cb" style="height:240px">'+cv('c3',240)+'</div>';
+    mkC('c2','bar',yd.map(y=>y.fy),[{label:'Short Term',data:yd.map(y=>y.shortTermProfit),backgroundColor:'rgba(45,212,191,.7)'},{label:'Intraday',data:yd.map(y=>y.intradayProfit),backgroundColor:'rgba(129,140,248,.7)'},{label:'Dividends',data:yd.map(y=>y.dividends),type:'line',borderColor:'#facc15',backgroundColor:'transparent',pointRadius:4,tension:.3}]);
+    mkC('c3','bar',yd.map(y=>y.fy),[{label:'Trades',data:yd.map(y=>y.tradeCount),backgroundColor:'rgba(129,140,248,.5)',yAxisID:'y'},{label:'Win %',data:yd.map(y=>y.winRate),type:'line',borderColor:'#2dd4bf',backgroundColor:'transparent',pointRadius:4,tension:.3,yAxisID:'y1'}],{y2:true});
+  }
+  else if(cTab==='trades'){
+    const gn=D.symbolSummary.filter(s=>s.totalProfit>0).slice(0,15),ls=[...D.symbolSummary].filter(s=>s.totalProfit<0).sort((a,b)=>a.totalProfit-b.totalProfit).slice(0,10);
+    el.innerHTML='<h3 class="t" style="margin-top:0">Monthly P&L</h3><div class="cb" style="height:270px">'+cv('c4',270)+'</div><div class="g g2"><div><h3 class="t" style="margin-top:0">🏆 Gainers</h3><div class="tw"><table><thead><tr><th>Stock</th><th>P&L</th><th>Return</th><th>#</th></tr></thead><tbody>'+gn.map(s=>'<tr><td class="bd">'+s.symbol+'</td><td class="gn bd">'+fm(s.totalProfit)+'</td><td class="gn">'+pc(s.returnPct)+'</td><td>'+s.tradeCount+'</td></tr>').join('')+'</tbody></table></div></div><div><h3 class="t" style="margin-top:0">📉 Losers</h3><div class="tw"><table><thead><tr><th>Stock</th><th>P&L</th><th>Return</th><th>#</th></tr></thead><tbody>'+ls.map(s=>'<tr><td class="bd">'+s.symbol+'</td><td class="rd bd">'+fm(s.totalProfit)+'</td><td class="rd">'+pc(s.returnPct)+'</td><td>'+s.tradeCount+'</td></tr>').join('')+'</tbody></table></div></div></div><h3 class="t">Holding Period</h3><div class="cb" style="height:250px">'+cv('c5',250)+'</div>';
+    mkC('c4','bar',D.monthlyPnl.map(m=>m.month),[{label:'P&L',data:D.monthlyPnl.map(m=>m.profit),backgroundColor:cC(D.monthlyPnl.map(m=>m.profit))}]);
+    mkC('c5','bar',D.holdData.map(h=>h.range),[{label:'Trades',data:D.holdData.map(h=>h.count),backgroundColor:'rgba(129,140,248,.5)',yAxisID:'y'},{label:'P&L',data:D.holdData.map(h=>h.profit),type:'line',borderColor:'#2dd4bf',backgroundColor:'transparent',pointRadius:4,tension:.3,yAxisID:'y1'}],{y2:true});
+  }
+  else if(cTab==='flow'){
+    el.innerHTML='<div class="g g4">'+cd('📥','Deposited',fm(D.totalDep),'#2dd4bf')+cd('📤','Withdrawn',fm(D.totalWit),'#f472b6')+cd('🔄','Net Flow',fm(D.totalDep-D.totalWit),D.totalDep-D.totalWit>=0?'#2dd4bf':'#f472b6')+cd('✨','Wealth',fm(D.wealth),'#818cf8','Withdrawn+Current−Deposited')+'</div><h3 class="t">Fund Flow by Year</h3><div class="cb" style="height:290px">'+cv('c6',290)+'</div><div class="tw"><table><thead><tr><th>FY</th><th>Deposits</th><th>Withdrawals</th><th>Net</th></tr></thead><tbody>'+D.fundFlows.map(f=>'<tr><td class="bd">'+f.fy+'</td><td class="gn">'+fm(f.deposits)+'</td><td style="color:#f472b6">'+fm(f.withdrawals)+'</td><td class="'+(f.net>=0?'gn':'rd')+' bd">'+fm(f.net)+'</td></tr>').join('')+'</tbody></table></div>';
+    mkC('c6','bar',D.fundFlows.map(f=>f.fy),[{label:'Deposits',data:D.fundFlows.map(f=>f.deposits),backgroundColor:'rgba(45,212,191,.7)'},{label:'Withdrawals',data:D.fundFlows.map(f=>f.withdrawals),backgroundColor:'rgba(244,114,182,.7)'}]);
+  }
+  else if(cTab==='charges'){
+    const ca={};yd.forEach(y=>{if(y.chargesDetail)Object.entries(y.chargesDetail).forEach(([k,v])=>{ca[k]=(ca[k]||0)+(v||0)})});
+    const cl={brokerage:'Brokerage',exchangeTxn:'Exchange Txn',stt:'STT',igst:'IGST',stampDuty:'Stamp Duty',sebi:'SEBI',ipft:'IPFT'};
+    const cD=Object.entries(ca).filter(([,v])=>v>0).map(([k,v])=>({name:cl[k]||k,value:Math.round(v)})).sort((a,b)=>b.value-a.value);
+    const co=['#2dd4bf','#f472b6','#818cf8','#fb923c','#a3e635','#38bdf8','#e879f9','#facc15'];
+    el.innerHTML='<div class="g g4">'+cd('📋','Total Charges',fm(tC),'#f97316',(tC/Math.max(1,tP)*100).toFixed(1)+'% of profits')+cd('🏛️','STT',fm(yd.reduce((s,y)=>s+y.stt,0)),'#f97316')+cd('💎','Net After Charges',fm(tP-tC),'#2dd4bf')+cd('💵','Dividends',fm(tD),'#facc15')+'</div><div class="g g2" style="margin-top:16px"><div class="cb" style="height:260px"><h4 style="font-size:12px;color:rgba(255,255,255,.4);margin-bottom:8px">Breakdown</h4>'+cv('c7',210)+'</div><div class="c"><h4 style="font-size:12px;color:rgba(255,255,255,.4);margin-bottom:12px">Amounts</h4>'+cD.map((c,i)=>'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div style="display:flex;align-items:center;gap:8px"><div style="width:10px;height:10px;border-radius:3px;background:'+co[i%co.length]+'"></div><span style="font-size:12px;color:rgba(255,255,255,.5)">'+c.name+'</span></div><span style="font-size:13px;font-weight:600;font-family:monospace">'+fm(c.value)+'</span></div>').join('')+'</div></div><h3 class="t">Year-wise Charges</h3><div class="cb" style="height:240px">'+cv('c8',240)+'</div><h3 class="t">Dividends</h3><div class="cb" style="height:200px">'+cv('c9',200)+'</div>';
+    mkC('c7','doughnut',cD.map(c=>c.name),[{data:cD.map(c=>c.value),backgroundColor:co}],{noS:true});
+    mkC('c8','bar',yd.map(y=>y.fy),[{label:'Charges',data:yd.map(y=>y.charges),backgroundColor:'rgba(249,115,22,.6)'},{label:'STT',data:yd.map(y=>y.stt),backgroundColor:'rgba(232,121,249,.6)'}]);
+    const dY=yd.filter(y=>y.dividends>0);mkC('c9','bar',dY.map(y=>y.fy),[{label:'Dividends',data:dY.map(y=>y.dividends),backgroundColor:'rgba(250,204,21,.7)'}]);
+  }
+  else if(cTab==='compare'){
+    const act=users.filter(u=>u.data);if(act.length<2){el.innerHTML='<p style="color:rgba(255,255,255,.3);text-align:center;padding:40px">Need 2+ users</p>';return}
+    const ms=['Invested','Withdrawn','Current','Realized P&L','XIRR','CAGR','Stocks','Dividends','Wealth'];
+    const gv=(u,m)=>{const D=u.data;switch(m){case'Invested':return fm(D.totalDep);case'Withdrawn':return fm(D.totalWit);case'Current':return fm(D.currentVal);case'Realized P&L':return fm(D.summary.realizedPnl);case'XIRR':return pc(D.xirrVal);case'CAGR':return pc(D.cagr);case'Stocks':return D.totalStocks;case'Dividends':return fm(D.yearlyData.reduce((s,y)=>s+y.dividends,0));case'Wealth':return fm(D.wealth);default:return'—'}};
+    el.innerHTML='<div class="g" style="grid-template-columns:repeat('+act.length+',1fr);gap:12px;margin-bottom:20px">'+act.map((u,i)=>'<div class="c" style="border-color:'+UC[i]+'33"><div style="font-size:14px;font-weight:700;color:'+UC[i]+';margin-bottom:12px">'+u.name+'</div>'+ms.map(m=>'<div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-size:11px;color:rgba(255,255,255,.3)">'+m+'</span><span style="font-size:12px;font-weight:600;font-family:monospace">'+gv(u,m)+'</span></div>').join('')+'</div>').join('')+'</div><h3 class="t">P&L Comparison</h3><div class="cb" style="height:300px">'+cv('c10',300)+'</div>';
+    const af=[...new Set(act.flatMap(u=>u.data.yearlyData.map(y=>y.fy)))].sort();
+    mkC('c10','bar',af,act.map((u,i)=>({label:u.name,data:af.map(fy=>{const y=u.data.yearlyData.find(y=>y.fy===fy);return y?y.totalProfit:0}),backgroundColor:UC[i]+'B3'})));
+  }
+}
+
+rUp();
+</script>
+</body>
+</html>
